@@ -1,0 +1,4 @@
+uint16 can_id
+---
+bool success
+string message

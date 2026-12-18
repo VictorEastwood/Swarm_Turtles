@@ -1,0 +1,41 @@
+/**:
+  ros__parameters:
+    chassis_type: mecanum
+
+    # Order: front_left, front_right, rear_left, rear_right.
+    # DAMIAO master IDs are configured in the driver as can_id + 0x10.
+    motors.can_ids: [2, 1, 3, 4]
+    # Change individual signs after an unloaded wheel-direction test.
+    motors.directions: [-1.0, 1.0, -1.0, 1.0]
+
+    mecanum.wheel_radius: 0.05
+    mecanum.wheel_base: 0.333
+    mecanum.track_width: 0.333
+
+    limits.max_linear_speed: 1.0
+    limits.max_angular_speed: 1.0
+    limits.max_wheel_speed: 10.0
+    limits.max_linear_acceleration: 1.0
+    limits.max_angular_acceleration: 2.0
+
+    control.rate: 200.0
+    rc.deadband: 0.05
+    # PX4 RC values outside the expected range are glitches, not full-scale commands.
+    rc.valid_abs_limit: 1.2
+    rc.aux_threshold: 0.5
+    safety.rc_timeout: 0.25
+    safety.attitude_timeout: 0.25
+
+    # false: yaw stick directly commands angular velocity.
+    # true: yaw stick changes target heading; PID holds it using PX4 attitude.
+    heading.closed_loop: false
+    heading.kp: 3.0
+    heading.ki: 0.0
+    heading.kd: 0.1
+    heading.integral_limit: 0.5
+
+    topics.manual_control: /fmu/out/manual_control_setpoint
+    topics.attitude: /fmu/out/vehicle_attitude
+    topics.motor_commands: /damiao/motor_commands
+    services.enable_motor: /damiao/enable_motor
+    services.disable_motor: /damiao/disable_motor

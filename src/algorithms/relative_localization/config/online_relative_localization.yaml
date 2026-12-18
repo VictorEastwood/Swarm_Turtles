@@ -1,0 +1,59 @@
+/**:
+  ros__parameters:
+    # OdomDist 记录器默认写入 log/robot_domain_id_<ROS_DOMAIN_ID>/relative_localization。
+    # 可设置 storage_root 覆盖记录路径。
+    # storage_root: /path/to/relative_localization
+    # 本机 UWB ID。-1 从本机 NodeFrame2 自动识别；也可显式填 0–255。
+    receiver_id: -1
+    # 本机 UWB 帧话题，用来识别接收机 ID。不是接收其他机器的广播话题。
+    node_frame2_topic: nlink_linktrack_nodeframe2
+    # 记录器订阅原始共享消息，并发布带实验身份的实时输入。
+    odom_dist_topic: robot_odom_dist
+    localization_input_topic: localization_input
+    localization_diagnostics_topic: localization_diagnostics
+    # 最新有效的固定里程计坐标系变换。
+    initial_transforms_topic: initial_relative_transforms
+    # 对齐插值允许的两端里程计样本最大间隔，单位毫秒；正好同一时刻可以直接用。
+    odom_max_gap_ms: 250
+    # 本机 UWB 时间倒退超过该阈值（毫秒）时使当前解失效。正常 uint32 回绕会展开。
+    # 确认 UWB 时钟重置后需开启新的记录 run。
+    clock_reset_threshold_ms: 10000
+
+/**/initial_relative_pose_solver:
+  ros__parameters:
+    # 每个机器对最多选取多少个已对齐的样本。超过上限沿时间顺序均匀抽取。
+    sample_count_per_pair: 500
+    # 一个机器对进入最小二乘前需要的最低样本数，至少为 tools 实验版规定的 20 点。
+    min_samples_per_pair: 20
+    # 对端与本机最早和最新有效样本至少相隔多少秒，才开始第一次尝试。
+    first_solve_delay_sec: 60.0
+    # 完成一次尝试后，距离下次尝试的最短时间，单位秒。
+    solve_period_sec: 120.0
+    # 采样历史长度（秒）。0.0 使用当前记录 run 的全部已对齐历史。
+    history_duration_sec: 0.0
+    # 相对本机最新 UWB 时间留出等待量，给远端里程计和测距留出到达时间。
+    alignment_wait_ms: 250
+    # 残差雅可比最小/最大奇异值比的下限，低于该值的边视为不可观测。
+    min_observability_ratio: 0.000001
+
+    # Two-Stage GNC 的位姿图细化次数。
+    gnc_iterations: 40
+    # 超过该时间未收到实验心跳或观测时，使当前 run 的解失效。
+    run_timeout_sec: 3.0
+    # 当前相对位姿话题。每个元素带本对端最新可对齐的 system_time。
+    current_poses_topic: current_relative_poses
+    # 实时话题发布频率（Hz）。有效位姿的更新速度取决于输入话题。
+    publish_rate_hz: 20.0
+    # 每台机器在内存中保留的里程计历史长度（秒）。
+    odom_cache_sec: 3.0
+    # 用单调时钟判断里程计数据新鲜度的上限（秒）。
+    odom_timeout_sec: 1.0
+
+/**/odom_dist_continuous_logger:
+  ros__parameters:
+    # OdomDist 等待写盘的队列长度。过载时丢最旧的待写消息。
+    queue_capacity: 1000
+    # 即使消息较少，也以此时间间隔提交 SQLite，单位毫秒。
+    commit_period_ms: 50
+    # 待提交消息达到此数量时提前提交。
+    commit_interval: 100

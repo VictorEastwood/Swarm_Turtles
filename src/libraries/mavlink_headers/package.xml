@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>mavlink_headers</name>
+  <version>0.1.0</version>
+  <description>Vendored official MAVLink 2 common dialect headers.</description>
+  <maintainer email="epsilon5400@gmail.com">yang</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

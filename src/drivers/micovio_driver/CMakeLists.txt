@@ -1,0 +1,32 @@
+cmake_minimum_required(VERSION 3.8)
+project(micovio_driver)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(px4_msgs REQUIRED)
+find_package(mavlink_headers REQUIRED)
+find_package(Threads REQUIRED)
+
+add_library(micovio_core src/decoder.cpp src/serial_port.cpp)
+target_include_directories(micovio_core PUBLIC include)
+ament_target_dependencies(micovio_core px4_msgs)
+# Treat upstream generated packed-structure headers as system includes.
+target_include_directories(micovio_core SYSTEM PUBLIC ${mavlink_headers_INCLUDE_DIRS})
+target_compile_options(micovio_core PRIVATE -Wall -Wextra -Wpedantic)
+
+add_executable(micovio_driver_node src/micovio_driver_node.cpp)
+ament_target_dependencies(micovio_driver_node rclcpp px4_msgs)
+target_link_libraries(micovio_driver_node micovio_core Threads::Threads)
+target_compile_options(micovio_driver_node PRIVATE -Wall -Wextra -Wpedantic)
+
+install(TARGETS micovio_core micovio_driver_node DESTINATION lib/${PROJECT_NAME})
+install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})
+install(FILES README.md DESTINATION share/${PROJECT_NAME})
+
+if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(decoder_test test/decoder_test.cpp)
+  target_link_libraries(decoder_test micovio_core Threads::Threads util)
+endif()
+ament_package()
