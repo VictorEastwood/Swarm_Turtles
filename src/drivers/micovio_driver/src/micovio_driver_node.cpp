@@ -24,13 +24,16 @@ public:
     port_ = declare_parameter<std::string>("port", "/dev/ttyCH343USB0");
     baud_ = declare_parameter<int>("baud_rate", 921600);
     const auto topic = declare_parameter<std::string>("topic", "/fmu/out/vehicle_odometry");
+    const auto odom_topic = declare_parameter<std::string>("odometry_topic", "/Odometry");
     system_id_ = declare_parameter<int>("system_id", -1);
     component_id_ = declare_parameter<int>("component_id", -1);
-    if (port_.empty() || topic.empty() || system_id_ < -1 || system_id_ > 255 ||
+    if (port_.empty() || topic.empty() || odom_topic.empty() || topic == odom_topic ||
+      system_id_ < -1 || system_id_ > 255 ||
       component_id_ < -1 || component_id_ > 255 ||
       (baud_ != 115200 && baud_ != 230400 && baud_ != 460800 && baud_ != 921600))
     {throw std::invalid_argument("invalid port/topic/baud_rate/source ID parameter");}
     publisher_ = create_publisher<VehicleOdometry>(topic, rclcpp::SensorDataQoS());
+    odom_pub_ = create_publisher<nav_msgs::msg::Odometry>(odom_topic, rclcpp::QoS(10));
     stats_timer_ = create_wall_timer(std::chrono::seconds(5), [this]() {
       RCLCPP_INFO(
         get_logger(), "connected=%d bytes=%llu frames=%llu invalid=%llu odometry=%llu",
@@ -39,8 +42,8 @@ public:
         static_cast<unsigned long long>(invalid_.load()),
         static_cast<unsigned long long>(published_.load()));
     });
-    RCLCPP_INFO(get_logger(), "%s %d 8N1 -> %s (VehicleOdometry)",
-      port_.c_str(), baud_, topic.c_str());
+    RCLCPP_INFO(get_logger(), "%s %d 8N1 -> %s (VehicleOdometry), %s (Odometry)",
+      port_.c_str(), baud_, topic.c_str(), odom_topic.c_str());
     worker_ = std::thread([this]() {receive_loop();});
   }
 
@@ -64,6 +67,7 @@ private:
       message.msgid != MAVLINK_MSG_ID_ODOMETRY) {return;}
     mavlink_odometry_t input{};
     mavlink_msg_odometry_decode(&message, &input);
+    const auto stamp = now();
     const auto output = convert_odometry(input, receipt_time_us());
     if (published_ == 0) {
       RCLCPP_INFO(get_logger(),
@@ -77,6 +81,13 @@ private:
     }
     publisher_->publish(output);
     ++published_;
+    if (auto odom = ros_odometry(input)) {
+      odom->header.stamp = stamp;
+      odom_pub_->publish(*odom);
+    } else {
+      RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000,
+        "Skipping invalid MicoVIO pose (frame=%u quality=%d)", input.frame_id, input.quality);
+    }
   }
 
   void receive_loop()
@@ -136,6 +147,7 @@ private:
   std::atomic<bool> stopping_{false}, connected_{false};
   std::atomic<uint64_t> bytes_{0}, frames_{0}, invalid_{0}, published_{0};
   rclcpp::Publisher<VehicleOdometry>::SharedPtr publisher_;
+  rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_;
   rclcpp::TimerBase::SharedPtr stats_timer_;
   std::thread worker_;
 };

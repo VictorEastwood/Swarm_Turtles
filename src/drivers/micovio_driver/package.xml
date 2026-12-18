@@ -8,6 +8,8 @@
   <buildtool_depend>ament_cmake</buildtool_depend>
   <depend>rclcpp</depend>
   <depend>px4_msgs</depend>
+  <depend>nav_msgs</depend>
+  <build_depend>eigen</build_depend>
   <depend>mavlink_headers</depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>

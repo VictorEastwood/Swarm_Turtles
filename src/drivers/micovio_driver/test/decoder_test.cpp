@@ -170,3 +170,60 @@ TEST(Serial, PseudoTerminalFragmentedAndConcatenatedFrames)
   serial.close();
   ::close(master);
 }
+
+TEST(RosOdometry, FrdBodyAndCovariance)
+{
+  auto in = sample();
+  in.q[0] = in.q[3] = 1.0F;
+  in.yawspeed = 0.25F;
+  const auto out = micovio_driver::ros_odometry(in);
+  ASSERT_TRUE(out);
+  EXPECT_EQ(out->header.frame_id, "odom");
+  EXPECT_EQ(out->child_frame_id, "base_link");
+  EXPECT_DOUBLE_EQ(out->pose.pose.position.x, 1.25);
+  EXPECT_DOUBLE_EQ(out->pose.pose.position.y, 2.0);
+  EXPECT_DOUBLE_EQ(out->pose.pose.position.z, 0.5);
+  EXPECT_NEAR(out->pose.pose.orientation.z, -std::sqrt(0.5), 1e-10);
+  EXPECT_NEAR(out->pose.pose.orientation.w, std::sqrt(0.5), 1e-10);
+  EXPECT_DOUBLE_EQ(out->twist.twist.linear.y, -0.25);
+  EXPECT_DOUBLE_EQ(out->twist.twist.angular.z, -0.25);
+  EXPECT_DOUBLE_EQ(out->pose.covariance[1], -2.0);
+  EXPECT_DOUBLE_EQ(out->pose.covariance[6], -2.0);
+  EXPECT_DOUBLE_EQ(out->twist.covariance[35], 121.0);
+}
+
+TEST(RosOdometry, NedToEnuAndLocalVelocity)
+{
+  auto in = sample();
+  in.frame_id = in.child_frame_id = MAV_FRAME_LOCAL_NED;
+  const auto out = micovio_driver::ros_odometry(in);
+  ASSERT_TRUE(out);
+  EXPECT_DOUBLE_EQ(out->pose.pose.position.x, -2.0);
+  EXPECT_DOUBLE_EQ(out->pose.pose.position.y, 1.25);
+  EXPECT_NEAR(out->pose.pose.orientation.z, std::sqrt(0.5), 1e-10);
+  EXPECT_DOUBLE_EQ(out->twist.twist.linear.x, 0.5);
+  EXPECT_DOUBLE_EQ(out->twist.twist.linear.y, -0.25);
+  EXPECT_DOUBLE_EQ(out->pose.covariance[0], 7.0);
+  in.q[3] = 1.0F;
+  const auto east = micovio_driver::ros_odometry(in);
+  ASSERT_TRUE(east);
+  EXPECT_NEAR(east->twist.twist.linear.x, 0.25, 1e-10);
+  EXPECT_NEAR(east->twist.twist.linear.y, 0.5, 1e-10);
+}
+
+TEST(RosOdometry, InvalidSamples)
+{
+  auto in = sample();
+  in.child_frame_id = MAV_FRAME_GLOBAL;
+  auto out = micovio_driver::ros_odometry(in);
+  ASSERT_TRUE(out);
+  EXPECT_TRUE(std::isnan(out->twist.twist.linear.x));
+  in.quality = -1;
+  EXPECT_FALSE(micovio_driver::ros_odometry(in));
+  in.quality = 0;
+  in.q[0] = 0;
+  EXPECT_FALSE(micovio_driver::ros_odometry(in));
+  in.q[0] = 1;
+  in.x = std::numeric_limits<float>::quiet_NaN();
+  EXPECT_FALSE(micovio_driver::ros_odometry(in));
+}

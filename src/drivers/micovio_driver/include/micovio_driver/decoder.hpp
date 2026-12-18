@@ -2,6 +2,8 @@
 
 #include <mavlink/v2.0/common/mavlink.h>
 #include <px4_msgs/msg/vehicle_odometry.hpp>
+#include <nav_msgs/msg/odometry.hpp>
+#include <optional>
 
 #include <cstddef>
 #include <cstdint>
@@ -31,4 +33,5 @@ private:
 
 // PX4-style frame/variance mapping. Timestamp uses host monotonic receipt time.
 VehicleOdometry convert_odometry(const mavlink_odometry_t & input, uint64_t receipt_us);
+std::optional<nav_msgs::msg::Odometry> ros_odometry(const mavlink_odometry_t & input);
 }  // namespace micovio_driver

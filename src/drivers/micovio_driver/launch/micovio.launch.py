@@ -11,6 +11,7 @@ def generate_launch_description():
         DeclareLaunchArgument('port', default_value='/dev/ttyCH343USB0'),
         DeclareLaunchArgument('baud_rate', default_value='921600'),
         DeclareLaunchArgument('topic', default_value='/fmu/out/vehicle_odometry'),
+        DeclareLaunchArgument('odometry_topic', default_value='/Odometry'),
         Node(
             package='micovio_driver', executable='micovio_driver_node',
             name='micovio_driver', output='screen',
@@ -21,6 +22,7 @@ def generate_launch_description():
                     'port': LaunchConfiguration('port'),
                     'baud_rate': ParameterValue(LaunchConfiguration('baud_rate'), value_type=int),
                     'topic': LaunchConfiguration('topic'),
+                    'odometry_topic': LaunchConfiguration('odometry_topic'),
                 },
             ],
         ),
