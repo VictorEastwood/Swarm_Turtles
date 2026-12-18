@@ -6,7 +6,10 @@
 
 ROS 2 message definitions for the [PX4 Autopilot](https://px4.io/) project.
 
-Building this package generates all the required interfaces to interface ROS 2 nodes with the PX4 internals.
+This workspace generates only `VehicleOdometry` for MicoVIO and `SensorGps` for RTK.
+Other upstream definitions stay in the source tree but are excluded from the build.
+To enable another interface, add its path and any required dependencies to
+`rosidl_generate_interfaces` in `CMakeLists.txt`.
 
 ## Supported versions and compatibility
 
