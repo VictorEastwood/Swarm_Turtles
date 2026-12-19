@@ -10,7 +10,7 @@ from launch_ros.parameter_descriptions import ParameterValue
 def generate_launch_description():
     """Expose serial settings and clockwise ANT1-to-ANT2 offset from forward."""
     return LaunchDescription([
-        DeclareLaunchArgument('port', default_value='/dev/ttyUSB0'),
+        DeclareLaunchArgument('port', default_value='/dev/ttyCH343USB0'),
         DeclareLaunchArgument('baud_rate', default_value='115200'),
         DeclareLaunchArgument('topic', default_value='/fmu/out/vehicle_gps_position'),
         DeclareLaunchArgument(

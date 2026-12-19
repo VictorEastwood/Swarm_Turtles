@@ -21,7 +21,7 @@ class MicoVioDriver : public rclcpp::Node
 public:
   MicoVioDriver() : Node("micovio_driver")
   {
-    port_ = declare_parameter<std::string>("port", "/dev/ttyCH343USB0");
+    port_ = declare_parameter<std::string>("port", "/dev/ttyCH343USB1");
     baud_ = declare_parameter<int>("baud_rate", 921600);
     const auto topic = declare_parameter<std::string>("topic", "/fmu/out/vehicle_odometry");
     const auto odom_topic = declare_parameter<std::string>("odometry_topic", "/Odometry");

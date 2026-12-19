@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>swarm_robot_bringup</name>
+  <version>0.1.0</version>
+  <description>Acquisition and Wi-Fi publishing on one turtle.</description>
+  <maintainer email="epsilon5400@gmail.com">yang</maintainer>
+  <license>TODO: License declaration</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>nlink_parser</exec_depend>
+  <exec_depend>micovio_driver</exec_depend>
+  <exec_depend>rtk_driver</exec_depend>
+  <exec_depend>turtle_observation</exec_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

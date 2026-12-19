@@ -15,6 +15,7 @@ find_package(nav_msgs REQUIRED)
 
 rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/RobotDistance.msg"
+  "msg/TurtleObservation.msg"
   "msg/RobotOdomDist.msg"
   "msg/LocalizationInput.msg"
   "msg/InitialRelativeTransform.msg"

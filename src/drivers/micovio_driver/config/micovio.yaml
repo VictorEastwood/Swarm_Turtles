@@ -1,6 +1,6 @@
 micovio_driver:
   ros__parameters:
-    port: /dev/ttyCH343USB0
+    port: /dev/ttyCH343USB1
     baud_rate: 921600
     topic: /fmu/out/vehicle_odometry
     odometry_topic: /Odometry

@@ -1,3 +1,7 @@
+# 历史无人机实验命令
+
+小车请按 [Swarm_Turtles 采集端说明](../README.md) 操作。下方为原工程存档，旧 Agent 会占用小车的 MicoVIO 串口。
+
 启动nlink_parser服务
 
 ```bash
@@ -25,18 +29,11 @@ ros2 launch fast_lio mapping.launch.py config_file:=avia.yaml
 ros2 launch fast_lio mapping.launch.py config_file:=avia.yaml rviz:=false
 ```
 
-启动数传服务
-```bash
-ros2 launch data_trans nlink_dt_launch.py
-```
-
-
 静默启动顺序：
 ```bash
 ros2 launch nlink_parser nlink_parser_launch.py
 ros2 launch livox_ros_driver2 msg_MID360_launch.py
 ros2 launch fast_lio mapping.launch.py config_file:=avia.yaml rviz:=false
-ros2 launch data_trans nlink_dt_launch.py
 ros2 launch ui_logger ui_logger.launch.py
 
 
@@ -65,14 +62,4 @@ sudo MicroXRCEAgent serial --dev /dev/ttyCH343USB1 -b 921600
 MicroXRCEAgent udp4 -p 8888
 ```
 
-```bash
-ros2 launch damiao_motor_driver damiao_motor.launch.py
-```
-
-```bash
-ros2 launch chassis_control motor_enable_test.launch.py
-```
-
-```bash
-ros2 launch chassis_control mecanum_chassis.launch.py
-```
+```b

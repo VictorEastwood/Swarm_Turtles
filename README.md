@@ -1,244 +1,87 @@
-# Swarm Drones：GNSS 拒止环境下的多机协同定位
+# Swarm_Turtles 小车采集端
 
-Swarm Drones 是一个基于 ROS 2 的多机器人协同定位实验平台。项目使用激光雷达与 IMU 建立各机器人的本地里程计，结合机器人之间的 UWB 测距和里程计交换，估计不同本地坐标系之间的相对位置与航向关系，在不依赖 GNSS 定位输入的条件下重建机群轨迹。
+每台小车运行三个串口驱动和一个本机打包节点 [turtle_observation](src/applications/turtle_observation/src/turtle_observation_node.cpp)。五台车通过 Wi-Fi 连接到 Swarm_Turtles_Master。
+本端只采集与发布，SQLite 记录、二维协同定位和轨迹窗口都在 Master。总启动不启用 CAN、电机、底盘、飞控 Agent、UWB 数传或本地解算。
 
-仓库覆盖传感器接入、数据通信、实验记录、相对位姿求解和可视化，同时包含 PX4 无人机接口与麦克纳姆底盘控制模块。在线协同定位和实时显示支持三维，离线多机回放处理二维平面位置与航向。RTK 数据用于实验轨迹对齐与误差评估，多机回放中的定位算法只使用里程计和 UWB 测距。
+## 安装和启动
 
-[安装指南](docs/installation.md) · [多机协同定位回放](docs/multi_trajectory_playback.md) · [轨迹匹配说明](docs/trajectory_matching.md)
-
-独立的 MicoVIO 串口接入见 [MicoVIO C++ 驱动](src/drivers/micovio_driver/README.md)：
-官方 MAVLink 头文件放在 `src/libraries/mavlink_headers`，驱动放在
-`src/drivers/micovio_driver`，仅发布 `px4_msgs/msg/VehicleOdometry`，不依赖飞控或 Agent。
-默认串口 `/dev/ttyCH343USB0`，不改变现有总启动和 LIO 链路。
-
-## 软件架构
-
-```mermaid
-flowchart TD
-    L[Livox MID360 点云与 IMU] --> LD[livox_ros_driver2]
-    LD --> F[fast_lio：本地里程计]
-    U[UWB 测距与数传设备] <--> N[nlink_parser]
-    F --> D[data_trans：里程计打包与多机数据汇总]
-    N <--> D
-    F --> C[continuous_logger：连续记录]
-    N --> C
-    P[PX4 / RTK 评估数据] --> C
-    D --> O[OdomDist 记录与实验输入]
-    O --> R[relative_localization：实时估计]
-    O --> OD[(OdomDist 归档)]
-    OD --> R
-    R --> UI[robot_front_end：实时位姿与轨迹]
-    C --> DB[(各机器人 logger.db)]
-    DB --> M[robot_front_end：多机协同定位回放与评估]
-```
-
-| 层次 | 主要模块 | 职责 |
-| --- | --- | --- |
-| 设备接入 | `livox_ros_driver2`、`nlink_parser` | 发布雷达/IMU 数据，解析 UWB 测距与数传帧 |
-| 本地定位 | `fast_lio`、`point_lio` | 激光惯性里程计，当前总启动文件使用 Point-LIO |
-| 机间通信 | `data_trans` | 发送本机里程计，汇总里程计与测距为 `robot_odom_dist` |
-| 数据管理 | `data_logger`、`ui_logger` | SQLite 数据记录、数据处理与监视 |
-| 协同求解 | `relative_localization`、`robot_front_end` | 在线相对位姿、OdomDist 模拟实时回放及整段轨迹评估 |
-| 平台控制 | `nav_drone_control`、`px4_ros_com`、`chassis_control`、`damiao_motor_driver` | PX4 通信与控制、CAN 电机和底盘控制 |
-| 系统集成 | `swarm_robot_bringup` | 组织驱动、里程计、记录服务和底盘模块的启动 |
-| 消息接口 | `robot_interfaces`、`nlink_interfaces`、`px4_msgs`、`damiao_motor_interfaces` | 自定义消息与服务定义 |
-
-- **在线定位与模拟实时回放**使用 OdomDist 观测，默认使用三维 `v2_huber_graph_3d`，可通过参数选择三维 `v1_huber_graph_3d` 或二维 `basic_ls_v1`、`two_stage_gnc_v1`、`huber_tree_v2`、`huber_bias_v3`。 [定位算法说明](src/algorithms/relative_localization/README.md)
-- **本机连续记录与整段轨迹回放**：每台机器人记录本机里程计、UWB 和可用的 RTK 数据，汇总各机 `logger.db` 后进行协同定位回放。支持 Basic Least Squares 与 Two-Stage GNC，加载完整数据后求解静态的本地到公共坐标系变换。
-
-整机启动会运行 OdomDist 记录和在线定位。在线算法选择与 OdomDist 回放见 [数据记录与回放说明](docs/data_recording_layout.md#在线相对定位)。整段回放的同步、对齐和误差定义见 [多机回放说明](docs/multi_trajectory_playback.md)。
-
-## 目录结构
-
-```text
-Swarm_Drones/
-├── README.md
-├── docs/                            # 安装、实验与回放说明
-├── scripts/                         # 构建、设备初始化、仿真和数据分析脚本
-│   ├── build.sh
-│   ├── init_can.sh
-│   ├── start_swarm_robot.sh
-│   └── start_x500_lidar_sim.sh
-└── src/
-    ├── algorithms/
-    │   ├── fast_lio/                # 默认激光惯性里程计
-    │   ├── point_lio/               # 另一套激光惯性里程计实现
-    │   └── relative_localization/   # 在线相对位姿求解与 OdomDist 回放
-    ├── applications/
-    │   ├── swarm_robot_bringup/     # 系统总启动入口
-    │   ├── data_trans/              # UWB 数传与多机数据汇总
-    │   ├── data_logger/             # 连续数据记录与数据集汇总
-    │   ├── robot_front_end/         # 实时位姿与轨迹、单机及多机回放
-    │   ├── ui_logger/               # 数据监视界面
-    │   ├── chassis_control/         # 麦克纳姆底盘控制
-    │   ├── nav_drone_control/       # PX4 无人机控制
-    │   └── px4_ros_com/             # PX4 ROS 2 通信示例与工具
-    ├── drivers/
-    │   ├── livox_ros_driver2/       # Livox 雷达驱动
-    │   ├── nlink_parser/            # UWB 协议解析与串口通信
-    │   ├── damiao_motor_driver/     # 达妙电机 CAN 驱动
-    │   ├── livox_custom_converter/  # 点云消息转换
-    │   └── livox_gazebo_simulation/ # 雷达仿真模型与启动文件
-    └── interfaces/
-        ├── robot_interfaces/
-        ├── nlink_interfaces/
-        ├── px4_msgs/
-        └── damiao_motor_interfaces/
-```
-
-编译后会生成 `build/`、`install/`、`log/`。本机连续记录和在线相对定位默认写入运行目录下的 `log/robot_domain_id_<ROS_DOMAIN_ID>/`，因此建议统一从工作空间根目录启动。未设置 `ROS_DOMAIN_ID` 时使用 `robot_domain_id_0`。详见[数据记录目录](docs/data_recording_layout.md)。
-
-## 环境配置
-
-使用 **Ubuntu 22.04 + ROS 2 Humble**，构建工具为 `colcon` / CMake。主要外部依赖包括 Livox SDK2、serial、Eigen3、PCL、Qt5 和 SQLite3；Point-LIO 还使用 glog。接入 PX4 或 RTK 数据时需要 Micro XRCE-DDS Agent。
-
-按照 [安装指南](docs/installation.md) 安装依赖后编译：
+使用 Ubuntu 22.04、ROS 2 Humble、colcon、Eigen3 和提供 CMake 配置的 serial 库（本服务器位于 /usr/local/share/serial/cmake）。
+仓库已带 MAVLink 头文件、px4_msgs、nlink_interfaces、robot_interfaces。运行用户需要串口权限。
+仅同步源码，避免跨机器复制 build、install、log。边缘端和 Master 的包名有重叠，同机测试请使用两个独立终端，分别加载工作区。
 
 ```bash
+cd ~/Swarm_Turtles
 source /opt/ros/humble/setup.bash
-cd ~/Swarm_Drones
-colcon build --symlink-install
+bash scripts/build.sh
 source install/setup.bash
-```
-
-部署前需要核对的配置：
-
-| 配置 | 当前值或作用 |
-| --- | --- |
-| [MID360 网络](src/drivers/livox_ros_driver2/config/MID360_config.json) | 主机 `192.168.1.5`，雷达 `192.168.1.3` |
-| [FAST-LIO 参数](src/algorithms/fast_lio/config/mid360.yaml) | `/livox/lidar`、`/livox/imu`，包含机体安装旋转补偿 |
-| [UWB 启动配置](src/drivers/nlink_parser/launch/nlink_parser_launch.py) | `/dev/ttyCH343USB3`，波特率 `921600` |
-| [电机配置](src/drivers/damiao_motor_driver/config/motors.yaml) | CAN 接口、电机 ID 和电机参数 |
-| [底盘配置](src/applications/chassis_control/config/mecanum.yaml) | 底盘参数与电机方向 |
-| [完整启动脚本](scripts/start_swarm_robot.sh) | 工作空间固定为 `/home/shidong/Swarm_Drones`，Agent 串口为 `/dev/ttyCH343USB1` |
-
-多台机器人必须使用不同的 UWB 节点 ID。当前定位链路有 `/Odometry` 等绝对话题名，总启动文件没有提供整套多机命名空间配置；若各机处于同一 ROS 域，需先规划话题隔离，避免本机记录器接收其他机器人的里程计。通过 UWB 交换数据的部署可以为各机设置不同的 `ROS_DOMAIN_ID`。
-
-## 启动命令
-
-以下示例假设工作空间位于 `~/Swarm_Drones`。每个终端都先执行：
-
-```bash
-source /opt/ros/humble/setup.bash
-cd ~/Swarm_Drones
-source install/setup.bash
-```
-
-### 1. 完整实验平台
-
-当前总启动入口包含 UWB、MID360、Point-LIO、数传、本机及 OdomDist 连续记录和在线相对定位。
-
-使用底盘时先按[电机驱动说明](src/drivers/damiao_motor_driver/README.md)初始化 CAN。总启动文件默认未启用电机和底盘节点。
-
-```bash
-export DAMIAO_CONFIG_FILE="$PWD/src/drivers/damiao_motor_driver/config/motors.yaml"
-bash scripts/init_can.sh
-```
-
-若需要飞控或 RTK 数据，在独立终端启动 Agent，并按实际设备修改串口：
-
-```bash
-MicroXRCEAgent serial --dev /dev/ttyCH343USB1 -b 921600
-```
-
-启动平台：
-
-```bash
+export ROS_LOCALHOST_ONLY=0
 ros2 launch swarm_robot_bringup robot_launch.py
 ```
 
-也可以使用 `bash scripts/start_swarm_robot.sh` 完成 CAN 初始化、Agent 和总 launch 的启动，该脚本根据自身位置确定工作空间，使用前需确认串口与本机一致。该脚本与上述手动启动方式二选一。
+编译脚本只构建采集链及其依赖。后续启动也可执行 `bash scripts/start_swarm_robot.sh`，二选一即可。
+五台车均从各自的 ~/.bashrc 加载 ROS_DOMAIN_ID。命令行参数 domain_id 可覆盖环境变量，均未设置时默认使用 1 号车的域 129。
 
-### 2. 分模块启动定位与采集
+| 小车 UWB ID | 1 | 2 | 3 | 4 | 5 |
+| --- | --- | --- | --- | --- | --- |
+| ROS_DOMAIN_ID | 129 | 72 | 49 | 180 | 6 |
 
-仅需要传感器、里程计与数据采集时，按顺序在**不同终端**运行以下命令。此方式与完整平台启动二选一，避免重复启动相同节点。
+每台车设置自己的域。UWB ID 由硬件上报，修改域参数不会改变 UWB ID。
+部署时在 Master 的 src/applications/swarm_robot_bringup/config/fleet.yaml 中按相同顺序修改 source_domains 和 robot_ids。
+同一 Wi-Fi 下应允许设备互访和 DDS 发现，两端关闭 ROS_LOCALHOST_ONLY。每个源域只运行一套采集节点。
 
-UWB 驱动：
+## 用 scp 分发源码
+
+在服务器运行下列命令，替换为实际登录名和地址。可一次填写一台或多台小车，也可使用 SSH 别名。自定义 SSH 端口时在主机列表前加 `-P 2222`。
+
+```bash
+bash ~/Swarm_Turtles/scripts/scp_source.sh user1@192.168.31.129 user2@192.168.31.72
+```
+
+脚本把当前的 src、scripts、docs 和 README.md 复制到每个远端用户的 `~/Swarm_Turtles`，包含未提交的新源码。跳过 build、install、log、Git 元数据和 Python 缓存。远端同名文件会被覆盖，其他文件保留。任一目标失败会继续尝试其余小车，最后返回非零状态。
+
+复制完成后在每台小车上执行 `cd ~/Swarm_Turtles && bash scripts/build.sh`，在已加载 ROS 2 环境的终端中编译。脚本不会修改小车的 `.bashrc` 或 ROS_DOMAIN_ID。
+
+## 接线和时钟
+
+| 输入 | 默认串口 | 波特率 | 本机话题 | 串口覆盖参数 |
+| --- | --- | ---: | --- | --- |
+| LinkTrack UWB | /dev/ttyCH343USB3 | 921600 | /nlink_linktrack_nodeframe2 | uwb_port |
+| MicoVIO | /dev/ttyCH343USB1 | 921600 | /Odometry | vio_port |
+| UM982 RTK | /dev/ttyCH343USB0 | 115200 | /fmu/out/vehicle_gps_position | rtk_port |
+
+- MicoVIO 使用 [串口驱动](src/drivers/micovio_driver/README.md) 转换后的 nav_msgs/Odometry，子坐标系为 base_link，遵循 ROS 前、左、上。设备还发布 PX4 格式供调试。未使用无人机 LIO。
+- 每个新的 NodeFrame2 触发一条 [TurtleObservation](src/interfaces/robot_interfaces/msg/TurtleObservation.msg)。仅含本机状态与本机测得的距离、两种 RSSI。无对端时仍发包。没有 UWB 帧就没有统一时间，停止发包。
+- system_time 为原始 UWB System_Time 毫秒值，可从 uint32 最大值回绕到 0。包内 odom.header.stamp 由同一毫秒值拆分，原驱动话题的时间戳保留原义。不要按 Unix 时间解析。跨车解算要求各设备处于同一个 UWB 同步网络。
+- 打包采用最近一帧，非硬件同步触发。odom_age_ms 按 MicoVIO 驱动接收时刻计算，rtk_age_ms 按 RTK 驱动收到 GGA 的单调时钟计算。默认分别超过 100、300 ms 时 has_odom、has_rtk 置假，对应年龄为 -1。可覆盖 odom_max_age_ms、rtk_max_age_ms。
+- has_rtk 只表示收到新鲜帧。rtk_fixed 为真才有可用固定解经纬度，航向按弧度存储并单独检查是否有限。室内 fix_type=0、heading=NaN 可以正常记录。双天线安装角可用 heading_offset_deg 覆盖。
+
+## 验收
+
+另开一终端检查 1 号车，其他车相应改域。
+
+```bash
+cd ~/Swarm_Turtles
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+export ROS_DOMAIN_ID=129
+ros2 topic echo /turtle/observation --once
+ros2 topic hz /turtle/observation
+```
+
+检查 domain_id、id、system_time 递增、has_odom 以及传感器年龄。没有包时先检查 NodeFrame2。
+多台 UWB 上电后，检查 distances 是否包含正确的对端和正距离。各驱动也可单独启动，避免与总启动争用串口。
 
 ```bash
 ros2 launch nlink_parser nlink_parser_launch.py
+ros2 launch micovio_driver micovio.launch.py
+ros2 launch rtk_driver rtk.launch.py
 ```
 
-MID360 驱动：
+无需硬件的相关测试可在编译后运行。
 
 ```bash
-ros2 launch livox_ros_driver2 msg_MID360_launch.py
+ROS_LOCALHOST_ONLY=1 colcon test --packages-select micovio_driver turtle_observation \
+  --return-code-on-test-failure --ctest-args -R '^(decoder_test|turtle_observation)$'
 ```
 
-FAST-LIO，使用 MID360 配置：
-
-```bash
-ros2 launch fast_lio mapping.launch.py config_file:=mid360.yaml rviz:=false
-```
-
-里程计数传与测距汇总：
-
-```bash
-ros2 launch data_trans nlink_dt_launch.py
-```
-
-连续记录：
-
-```bash
-ros2 launch data_logger continuous_logger.launch.py
-```
-
-可用 `output_root` 指定记录目录。记录器默认订阅 `/Odometry`、`nlink_linktrack_nodeframe2` 和 `/fmu/out/vehicle_gps_position`。RTK 评估数据需要另行接入 PX4 Agent；GNSS 拒止实验仍以里程计和 UWB 为定位输入。
-
-### 3. 实时轨迹显示
-
-各机运行里程计和在线定位后，可在显示端选择二维或三维前端。
-
-```bash
-ros2 launch robot_front_end live_global_trajectory.launch.py
-ros2 launch robot_front_end live_global_trajectory_3d.launch.py
-```
-
-三维视图中，左键拖动旋转视角，右键或中键拖动平移视图，滚轮缩放，左键双击重置视角。「适应视图」保留当前角度并重新适应轨迹范围。全局原点、车辆状态、相对位姿和 UWB 对比沿用同一套订阅与界面。三维视图增加 Z 列，并用 XYZ 斜距与 UWB 测距比较。
-
-两个入口都读取 [实时显示配置](src/applications/robot_front_end/config/live_global_trajectory.yaml)，可用 `config:=/path/to/config.yaml` 指定机器人 ID、源 ROS 域和话题。同时打开两个窗口时，为第二个窗口指定另一个显示域，例如 `display_domain:=31`。
-
-### 4. 离线轨迹回放
-
-单机轨迹回放：
-
-```bash
-ros2 launch robot_front_end trajectory_playback.launch.py
-```
-
-多机协同定位回放，启动后选择数据集目录：
-
-```bash
-ros2 launch robot_front_end multi_trajectory_playback.launch.py
-```
-
-也可以指定一个已有的数据集目录：
-
-```bash
-ros2 launch robot_front_end multi_trajectory_playback.launch.py dataset:=/path/to/dataset
-```
-
-数据集按机器人分别保存数据库，例如：
-
-```text
-dataset/
-├── robot_1/logger.db
-├── robot_2/logger.db
-└── robot_3/logger.db
-```
-
-机器人编号以数据库中的 `robot_id` 为准。多机回放支持两台及以上机器人，要求 UWB 测距图连通。详细操作见 [多机协同定位回放](docs/multi_trajectory_playback.md)。
-
-### 5. 检查数据链路
-
-启动后在另一个已加载环境的终端检查：
-
-```bash
-ros2 topic hz /livox/lidar
-ros2 topic hz /Odometry
-ros2 topic echo /nlink_linktrack_nodeframe2 --once
-ros2 topic echo /robot_odom_dist --once
-ros2 topic list
-```
-
-`ros2 topic hz` 会持续运行，检查后按 `Ctrl+C` 再执行下一条命令。雷达和里程计应持续发布，UWB 帧应包含本机 ID 与测距信息。启动数传后应能收到 `robot_odom_dist`。使用完整平台时，话题列表中应出现 `/current_relative_poses`。
+仓库保留原有分布式实验代码和历史文档用于对照。小车以 [robot_launch.py](src/applications/swarm_robot_bringup/launch/robot_launch.py) 为入口。

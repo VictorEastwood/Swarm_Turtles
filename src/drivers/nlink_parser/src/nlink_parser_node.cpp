@@ -127,7 +127,9 @@ NlinkParser::NlinkParser(const rclcpp::NodeOptions &options)
         std::bind(&NlinkParser::read_data_callback_loop, this));
 
     // Initialize all protocols
-    initDataTransmission();
+    if (declare_parameter<bool>("enable_data_transmission", true)) {
+        initDataTransmission();
+    }
     initTagFrame0();
     initNodeFrame0();
     initNodeFrame1();

@@ -63,26 +63,6 @@ ros2 run nlink_parser nlink_parser_node --ros-args \
 
 多机实验中，各 UWB 设备应使用不同的节点 ID，并配置为相互可测距、可通信的工作模式。
 
-### CAN 与底盘（按需）
-
-总启动文件目前保留了电机驱动和底盘的启动定义，默认不启动这两个节点。
-[电机配置](../src/drivers/damiao_motor_driver/config/motors.yaml) 决定每条总线的接口模式、
-波特率和电机所属通道。[底盘配置](../src/applications/chassis_control/config/mecanum.yaml)
-中的 CAN ID 与方向需要匹配实际轮序。请先确认系统能识别所有 SocketCAN 接口。
-
-```bash
-cd ~/Swarm_Drones
-export DAMIAO_CONFIG_FILE="$PWD/src/drivers/damiao_motor_driver/config/motors.yaml"
-bash scripts/init_can.sh --dry-run
-# 确认电机已失能、总线空闲后再初始化
-bash scripts/init_can.sh
-bash scripts/init_can.sh --check
-```
-
-编译并加载环境后，在设置了同一环境变量的终端运行
-`ros2 launch damiao_motor_driver damiao_motor.launch.py`。详见[多通道配置和故障处理](../src/drivers/damiao_motor_driver/README.md)。
-仅定位与采集时可跳过 CAN 初始化。
-
 ## 4. 编译工作空间
 
 在工作空间根目录执行。首次使用 rosdep 时先初始化；已经初始化的系统跳过 `sudo rosdep init`：

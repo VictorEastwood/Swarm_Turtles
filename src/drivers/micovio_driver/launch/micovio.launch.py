@@ -8,7 +8,7 @@ from launch_ros.parameter_descriptions import ParameterValue
 
 def generate_launch_description():
     return LaunchDescription([
-        DeclareLaunchArgument('port', default_value='/dev/ttyCH343USB0'),
+        DeclareLaunchArgument('port', default_value='/dev/ttyCH343USB1'),
         DeclareLaunchArgument('baud_rate', default_value='921600'),
         DeclareLaunchArgument('topic', default_value='/fmu/out/vehicle_odometry'),
         DeclareLaunchArgument('odometry_topic', default_value='/Odometry'),

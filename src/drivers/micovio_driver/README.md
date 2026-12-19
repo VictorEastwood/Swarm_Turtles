@@ -30,7 +30,7 @@ MAVLink 官方头文件已经随项目放在 libraries 中，不需要单独编�
 cd ~/Swarm_Turtles
 source /opt/ros/humble/setup.bash
 colcon list --names-only
-ls -l /dev/ttyCH343USB0
+ls -l /dev/ttyCH343USB1
 ```
 
 列表应包含 `mavlink_headers`、`px4_msgs`、`micovio_driver`。
@@ -65,7 +65,7 @@ ros2 pkg executables micovio_driver
 模组 TX 接串口适配器 RX，模组 RX 接适配器 TX，共地。
 按厂家接口图确认具体针脚，不能使用 RS-232 电平。
 
-串口默认 `/dev/ttyCH343USB0`，921600 波特率、8N1、无软硬件流控。
+串口默认 `/dev/ttyCH343USB1`，921600 波特率、8N1、无软硬件流控。
 如果用户无串口访问权限：
 
 ```bash
@@ -89,13 +89,13 @@ PX4 格式默认发布到 `/fmu/out/vehicle_odometry`，保持现有订阅名称
 若要同时对比，可以覆盖话题：
 
 ```bash
-ros2 launch micovio_driver micovio.launch.py port:=/dev/ttyCH343USB0 topic:=/micovio/vehicle_odometry
+ros2 launch micovio_driver micovio.launch.py port:=/dev/ttyCH343USB1 topic:=/micovio/vehicle_odometry
 ```
 
 或不使用 launch，直接运行 C++ 节点：
 
 ```bash
-ros2 run micovio_driver micovio_driver_node --ros-args -p port:=/dev/ttyCH343USB0 -p baud_rate:=921600
+ros2 run micovio_driver micovio_driver_node --ros-args -p port:=/dev/ttyCH343USB1 -p baud_rate:=921600
 ```
 
 `system_id` 和 `component_id` 参数可筛选 MAVLink 来源，默认 -1 接收所有来源。

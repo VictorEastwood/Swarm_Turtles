@@ -1,3 +1,5 @@
+> 本文保留原无人机实验的记录格式。小车仅采集数据，记录和解算由 Swarm_Turtles_Master 完成。当前启动步骤见[小车说明](../README.md)。
+
 # 本机数据、共享消息与本地回放数据集
 
 本机连续记录和在线相对定位默认写入 `log/robot_domain_id_<ROS_DOMAIN_ID>/`，其中域 ID 取自进程实际使用的 ROS 域。未设置 `ROS_DOMAIN_ID` 时使用 `0`。相对路径以进程工作目录为准。
@@ -93,7 +95,7 @@ NaN 在 SQLite 结构化浮点列中保存为 NULL，完整 CDR 载荷保留原�
 ## 在线相对定位
 
 整机启动文件负责同时启动 OdomDist 记录器和在线定位。默认算法为三维 `v2_huber_graph_3d`，估计 XYZ 平移、相对航向和链路的常值测距偏差。
-也可选择三维 `v1_huber_graph_3d`，或二维 `basic_ls_v1`、`two_stage_gnc_v1`、`huber_tree_v2`、`huber_bias_v3`。 [算法说明](../src/algorithms/relative_localization/README.md)
+也可选择三维 `v1_huber_graph_3d`，或二维 `basic_ls_v1`、`two_stage_gnc_v1`、`huber_tree_v2`、`huber_bias_v3`。 算法说明见原 Swarm_Drones 工程
 
 ```bash
 ros2 launch swarm_robot_bringup robot_launch.py relative_localization_algorithm:=huber_tree_v2

@@ -3,7 +3,7 @@
 <package format="3">
   <name>robot_interfaces</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
+  <description>Shared swarm localization and turtle sensor messages</description>
   <maintainer email="epsilon5400@gmail.com">yang</maintainer>
   <license>TODO: License declaration</license>
 

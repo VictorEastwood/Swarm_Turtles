@@ -232,7 +232,7 @@ public:
   RtkDriver()
   : Node("rtk_driver")
   {
-    port_ = declare_parameter<std::string>("port", "/dev/ttyUSB0");
+    port_ = declare_parameter<std::string>("port", "/dev/ttyCH343USB0");
     const int baud = declare_parameter<int>("baud_rate", 115200);
     speed_ = baud_flag(baud);
     const auto topic = declare_parameter<std::string>("topic", "/fmu/out/vehicle_gps_position");
